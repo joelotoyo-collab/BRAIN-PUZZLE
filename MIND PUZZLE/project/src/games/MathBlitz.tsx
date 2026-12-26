@@ -92,7 +92,7 @@ export default function MathBlitz({ onExit }: { onExit: () => void }) {
   };
 
   const answerPicked = (choice: number) => {
-    if (!running) return;
+    if (!running || timeLeft <= 0) return;
     if (choice === problem.answer) {
       sound.correct();
       setScore((s) => s + 50 + streak * 10 + Math.max(0, timeLeft));
