@@ -39,11 +39,13 @@ const PIECES = ROWS * COLS;
 
 function shuffledSlots(): number[] {
   const slots = Array.from({ length: PIECES }, (_, i) => i);
-  // Leave one piece pre-placed to give players a foothold.
   for (let i = slots.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [slots[i], slots[j]] = [slots[j], slots[i]];
   }
+  const correctPiece = slots.indexOf(0);
+  [slots[0], slots[correctPiece]] = [slots[correctPiece], slots[0]];
+  if (slots.every((piece, i) => piece === i)) [slots[1], slots[2]] = [slots[2], slots[1]];
   return slots;
 }
 
