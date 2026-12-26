@@ -39,6 +39,7 @@ export default function Chess({ onExit }: { onExit: () => void }) {
   const [promoPending, setPromoPending] = useState<{ moves: Move[] } | null>(null);
   const [gameOver, setGameOver] = useState(false);
   const savedRef = useRef(false);
+  const thinkingRef = useRef(false);
 
   const status = useMemo(() => statusOf(state), [state]);
   const playerColor: Color = 'w';
@@ -74,20 +75,26 @@ export default function Chess({ onExit }: { onExit: () => void }) {
 
   // AI turn
   useEffect(() => {
-    if (gameOver || state.turn === playerColor || thinking) return;
+    if (gameOver || state.turn === playerColor || thinkingRef.current) return;
+    thinkingRef.current = true;
     setThinking(true);
     const t = window.setTimeout(() => {
       const move = bestMove(state, 2);
       if (move) applyMove(move);
+      thinkingRef.current = false;
       setThinking(false);
     }, 450);
-    return () => window.clearTimeout(t);
-  }, [state, gameOver, thinking, playerColor, applyMove]);
+    return () => {
+      window.clearTimeout(t);
+      thinkingRef.current = false;
+    };
+  }, [state, gameOver, playerColor, applyMove]);
 
   useEffect(() => {
     if (gameOver && !savedRef.current) {
       savedRef.current = true;
-      const winnerIsPlayer = status === 'checkmate' && state.turn !== playerColor;
+      const winner = state.turn === 'w' ? 'b' : 'w';
+      const winnerIsPlayer = status === 'checkmate' && winner === playerColor;
       void saveScore('chess', winnerIsPlayer ? 1000 + history.length * 10 : history.length * 5, winnerIsPlayer, {
         result: status,
         moves: history.length,
@@ -120,29 +127,20 @@ export default function Chess({ onExit }: { onExit: () => void }) {
 
   const undo = () => {
     if (thinking || history.length === 0) return;
-    // Step back to the player's last decision point.
+    // Remove the latest player move and any immediately following AI move.
     let h = history.slice();
-    const popOne = () => {
-      const last = h[h.length - 1];
-      h = h.slice(0, -1);
-      return last;
-    };
-    popOne();
-    if (h.length > 0 && h[h.length - 1].state.turn !== playerColor) popOne();
+    if (h[h.length - 1]?.state.turn === 'b') h = h.slice(0, -1);
+    if (h[h.length - 1]?.state.turn === 'w') h = h.slice(0, -1);
+
     const last = h[h.length - 1];
-    if (last) {
-      setHistory(h);
-      setState(last.state);
-      setLastMove(last.move);
-      setGameOver(false);
-      savedRef.current = false;
-    } else {
-      setHistory([]);
-      setState(initialState());
-      setLastMove(null);
-      setGameOver(false);
-      savedRef.current = false;
-    }
+    setHistory(h);
+    setState(last ? makeMove(last.state, last.move) : initialState());
+    setLastMove(last?.move ?? null);
+    setGameOver(false);
+    thinkingRef.current = false;
+    setThinking(false);
+    setPromoPending(null);
+    savedRef.current = false;
     sound.click();
   };
 
@@ -151,7 +149,10 @@ export default function Chess({ onExit }: { onExit: () => void }) {
     setHistory([]);
     setSelected(null);
     setLastMove(null);
+    thinkingRef.current = false;
+    setThinking(false);
     setGameOver(false);
+    setPromoPending(null);
     savedRef.current = false;
   };
 
@@ -164,14 +165,14 @@ export default function Chess({ onExit }: { onExit: () => void }) {
     return lead;
   }, [state]);
 
-  const playerInCheck = inCheck(state, state.turn);
+  const checkedSideInCheck = inCheck(state, state.turn);
 
   return (
     <GameShell title="Chess" onExit={onExit} onRestart={restart} best={bestScores['chess']}>
       <div className="w-full max-w-md space-y-4">
         <div className="flex gap-2 flex-wrap justify-center items-center">
           <StatusChip label={state.turn === 'w' ? 'White to move' : 'Black to move'} value={status === 'playing' ? '—' : status} />
-          {playerInCheck && state.turn === playerColor && !gameOver && (
+          {checkedSideInCheck && !gameOver && (
             <span className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-sm font-bold animate-pulse">
               Check!
             </span>
@@ -189,7 +190,7 @@ export default function Chess({ onExit }: { onExit: () => void }) {
             const isLastFrom = lastMove?.from === sq;
             const isLastTo = lastMove?.to === sq;
             const isSel = selected === sq;
-            const inCheckSq = piece?.type === 'k' && piece.color === state.turn && playerInCheck;
+            const inCheckSq = piece?.type === 'k' && piece.color === state.turn && checkedSideInCheck;
             return (
               <button
                 key={sq}
