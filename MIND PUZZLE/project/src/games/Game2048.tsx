@@ -62,7 +62,7 @@ function rotate(g: Grid): Grid {
 
 function move(g: Grid, dir: 'left' | 'up' | 'right' | 'down'): { grid: Grid; gained: number; moved: boolean } {
   let grid = g.map((row) => [...row]);
-  const turns = { left: 0, up: 1, right: 2, down: 3 }[dir];
+  const turns = { left: 0, up: 3, right: 2, down: 1 }[dir];
   for (let i = 0; i < turns; i++) grid = rotate(grid);
   let gained = 0;
   let moved = false;
