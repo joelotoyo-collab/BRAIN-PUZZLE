@@ -23,22 +23,7 @@ function isValid(grid: Grid, r: number, c: number, v: number): boolean {
   return true;
 }
 
-function solve(grid: Grid): boolean {
-  for (let r = 0; r < SIZE; r++)
-    for (let c = 0; c < SIZE; c++)
-      if (grid[r][c] === 0) {
-        for (let v = 1; v <= SIZE; v++)
-          if (isValid(grid, r, c, v)) {
-            grid[r][c] = v;
-            if (solve(grid)) return true;
-            grid[r][c] = 0;
-          }
-        return false;
-      }
-  return true;
-}
-
-function makePuzzle(): { puzzle: Grid; solution: Grid } {
+function makePuzzle(): { puzzle: Grid } {
   // Start from a solved grid, then remove cells while keeping a valid solution.
   const solution: Grid = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(0));
   const fill = (idx: number): boolean => {
@@ -58,12 +43,12 @@ function makePuzzle(): { puzzle: Grid; solution: Grid } {
   const puzzle = solution.map((row) => [...row]);
   const cells = Array.from({ length: SIZE * SIZE }, (_, i) => i).sort(() => Math.random() - 0.5);
   for (const idx of cells.slice(0, 14)) puzzle[Math.floor(idx / SIZE)][idx % SIZE] = 0;
-  return { puzzle, solution };
+  return { puzzle };
 }
 
 export default function MiniSudoku({ onExit }: { onExit: () => void }) {
   const { bestScores, saveScore } = useApp();
-  const [{ puzzle, solution }, setGame] = useState(makePuzzle);
+  const [{ puzzle }, setGame] = useState(makePuzzle);
   const [grid, setGrid] = useState<Grid>(() => puzzle.map((row) => [...row]));
   const [selected, setSelected] = useState<{ r: number; c: number } | null>(null);
   const [seconds, setSeconds] = useState(0);
@@ -99,7 +84,7 @@ export default function MiniSudoku({ onExit }: { onExit: () => void }) {
       sound.click();
       return;
     }
-    if (v !== solution[r][c]) {
+    if (!isValid(grid, r, c, v)) {
       sound.wrong();
       setMistakes((m) => m + 1);
       return;
@@ -119,6 +104,7 @@ export default function MiniSudoku({ onExit }: { onExit: () => void }) {
       if (e.key >= '1' && e.key <= '6') placeNumber(Number(e.key));
       if (e.key === 'Backspace' || e.key === '0') {
         if (selected && puzzle[selected.r][selected.c] === 0) {
+          e.preventDefault();
           setGrid((g) => g.map((row, ri) => row.map((cell, ci) => (ri === selected.r && ci === selected.c ? 0 : cell))));
         }
       }
