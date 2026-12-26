@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameShell, StatusChip } from '@/components/GameShell';
 import { sound } from '@/lib/audio';
 import { useApp } from '@/lib/app-context';
@@ -26,16 +26,25 @@ export default function MemoryMatch({ onExit }: { onExit: () => void }) {
   const [flipped, setFlipped] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
   const [done, setDone] = useState(false);
+  const pendingTimers = useRef<number[]>([]);
 
   const matchedPairs = deck.filter((c) => c.matched).length / 2;
   const score = Math.max(0, 1000 - moves * 20 + matchedPairs * 10);
 
+  const clearPendingTimers = useCallback(() => {
+    pendingTimers.current.forEach((timer) => window.clearTimeout(timer));
+    pendingTimers.current = [];
+  }, []);
+
   const reset = useCallback(() => {
+    clearPendingTimers();
     setDeck(buildDeck());
     setFlipped([]);
     setMoves(0);
     setDone(false);
-  }, []);
+  }, [clearPendingTimers]);
+
+  useEffect(() => () => clearPendingTimers(), [clearPendingTimers]);
 
   const handleClick = (id: number) => {
     if (done || flipped.includes(id) || flipped.length === 2) return;
@@ -49,13 +58,13 @@ export default function MemoryMatch({ onExit }: { onExit: () => void }) {
       const [a, b] = next.map((i) => deck.find((c) => c.id === i)!);
       if (a.icon === b.icon) {
         sound.match();
-        setTimeout(() => {
+        pendingTimers.current.push(window.setTimeout(() => {
           setDeck((d) => d.map((c) => (c.icon === a.icon ? { ...c, matched: true } : c)));
           setFlipped([]);
-        }, 350);
+        }, 350));
       } else {
         sound.wrong();
-        setTimeout(() => setFlipped([]), 800);
+        pendingTimers.current.push(window.setTimeout(() => setFlipped([]), 800));
       }
     }
   };
